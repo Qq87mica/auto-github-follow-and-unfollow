@@ -1,0 +1,77 @@
+# script: excel_cleaner_gui.py
+
+import pandas as pd
+from tkinter import Tk, Label, Button, Entry, filedialog, messagebox
+
+class ExcelCleaner:
+    def __init__(self, master):
+        self.master = master
+        master.title("Excel/CSV Cleaner")
+
+        # GUI elements
+        self.label_file = Label(master, text="File:")
+        self.label_file.grid(row=0, column=0, sticky="e")
+        self.entry_file = Entry(master, width=50)
+        self.entry_file.grid(row=0, column=1, padx=5)
+        self.button_browse = Button(master, text="Browse", command=self.browse_file)
+        self.button_browse.grid(row=0, column=2, padx=5)
+
+        self.label_sort = Label(master, text="Columns to sort by (comma separated):")
+        self.label_sort.grid(row=1, column=0, sticky="e")
+        self.entry_sort = Entry(master, width=50)
+        self.entry_sort.grid(row=1, column=1, padx=5)
+
+        self.button_run = Button(master, text="Clean File", command=self.clean_excel)
+        self.button_run.grid(row=2, column=1, pady=10)
+
+    def browse_file(self):
+        filepath = filedialog.askopenfilename(filetypes=[("Excel/CSV files", "*.xlsx *.xls *.csv")])
+        if filepath:
+            self.entry_file.delete(0, "end")
+            self.entry_file.insert(0, filepath)
+
+    def clean_excel(self):
+        file_path = self.entry_file.get()
+        columns = [c.strip() for c in self.entry_sort.get().split(",") if c.strip()]
+
+        if not file_path:
+            messagebox.showerror("Error", "Please enter a file path.")
+            return
+
+        # Load file
+        try:
+            if file_path.endswith(".csv"):
+                df = pd.read_csv(file_path)
+            else:
+                df = pd.read_excel(file_path)
+        except Exception as e:
+            messagebox.showerror("Loading Error", str(e))
+            return
+
+        # Backup original file
+        backup_path = file_path.rsplit(".", 1)[0] + "_backup." + file_path.rsplit(".", 1)[1]
+        df.to_excel(backup_path, index=False)
+        
+        # Clean data
+        df.dropna(how="all", inplace=True)
+        df.drop_duplicates(inplace=True)
+
+        # Sort by multiple columns
+        existing_columns = [c for c in columns if c in df.columns]
+        if existing_columns:
+            df.sort_values(by=existing_columns, inplace=True)
+        else:
+            messagebox.showwarning("Warning", "None of the specified columns exist. File will not be sorted.")
+
+        # Save cleaned file
+        output_path = file_path.rsplit(".", 1)[0] + "_cleaned.xlsx"
+        df.to_excel(output_path, index=False)
+        messagebox.showinfo(
+            "Success",
+            f"File cleaned and saved as:\n{output_path}\nBackup created at:\n{backup_path}"
+        )
+
+if __name__ == "__main__":
+    root = Tk()
+    app = ExcelCleaner(root)
+    root.mainloop()
